@@ -105,6 +105,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { itemApi } from '../../api'
+import userStore from '../../store/userStore'
 import { ElMessage } from 'element-plus'
 
 export default {
@@ -168,6 +169,14 @@ export default {
     const submitForm = async () => {
       if (!formRef.value) return
       
+      let sellerId
+      try {
+        sellerId = userStore.requireUserId()
+      } catch (e) {
+        ElMessage.error(e.message || '请先登录')
+        return
+      }
+      
       await formRef.value.validate(async (valid) => {
         if (!valid) return
         
@@ -175,7 +184,7 @@ export default {
         try {
           const itemData = {
             ...form,
-            sellerId: 1
+            sellerId: sellerId
           }
           
           if (isEdit.value) {

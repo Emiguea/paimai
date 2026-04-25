@@ -100,6 +100,7 @@
           v-if="order.status === 'PENDING'"
           @click="handlePay"
           :loading="paying"
+          :disabled="paying || completing"
         >
           <el-icon><Money /></el-icon>
           立即支付 ¥{{ order.totalAmount?.toLocaleString() }}
@@ -110,6 +111,7 @@
           v-if="order.status === 'PAID'"
           @click="handleComplete"
           :loading="completing"
+          :disabled="paying || completing"
         >
           <el-icon><CircleCheck /></el-icon>
           确认收货

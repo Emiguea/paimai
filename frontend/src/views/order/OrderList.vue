@@ -52,6 +52,8 @@
               type="primary" 
               size="small"
               v-if="order.status === 'PENDING'"
+              :loading="payingOrderId === order.id"
+              :disabled="payingOrderId !== null && payingOrderId !== order.id"
               @click.stop="handlePay(order)"
             >
               立即支付
@@ -60,6 +62,8 @@
               type="success" 
               size="small"
               v-if="order.status === 'PAID' || order.status === 'SHIPPED'"
+              :loading="completingOrderId === order.id"
+              :disabled="completingOrderId !== null && completingOrderId !== order.id"
               @click.stop="handleComplete(order)"
             >
               确认收货
@@ -88,6 +92,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { orderApi, paymentApi } from '../../api'
+import userStore from '../../store/userStore'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 export default {
@@ -97,6 +102,8 @@ export default {
     const orders = ref([])
     const activeTab = ref('all')
     const loading = ref(false)
+    const payingOrderId = ref(null)
+    const completingOrderId = ref(null)
     
     const getOrderStatusText = (status) => {
       const statusMap = {
@@ -133,9 +140,16 @@ export default {
     }
     
     const loadOrders = async () => {
+      let buyerId
+      try {
+        buyerId = userStore.requireUserId()
+      } catch (e) {
+        ElMessage.error(e.message || '请先登录')
+        return
+      }
+      
       loading.value = true
       try {
-        const buyerId = 1
         const response = await orderApi.getByBuyer(buyerId)
         let data = response.data || []
         
@@ -161,12 +175,19 @@ export default {
     }
     
     const handlePay = async (order) => {
+      if (payingOrderId.value !== null) {
+        ElMessage.warning('请等待当前支付操作完成')
+        return
+      }
+      
       try {
         await ElMessageBox.confirm(`确认支付订单 ${order.orderNo}，金额 ¥${order.totalAmount?.toLocaleString()}？`, '支付确认', {
           confirmButtonText: '确认支付',
           cancelButtonText: '取消',
           type: 'warning'
         })
+        
+        payingOrderId.value = order.id
         
         const paymentResponse = await paymentApi.create(order.id, '在线支付')
         await paymentApi.success(paymentResponse.data.id, `TXN${Date.now()}`)
@@ -177,16 +198,25 @@ export default {
         if (error !== 'cancel') {
           ElMessage.error(error.message || '支付失败')
         }
+      } finally {
+        payingOrderId.value = null
       }
     }
     
     const handleComplete = async (order) => {
+      if (completingOrderId.value !== null) {
+        ElMessage.warning('请等待当前操作完成')
+        return
+      }
+      
       try {
         await ElMessageBox.confirm('确认已收到商品？', '确认收货', {
           confirmButtonText: '确认',
           cancelButtonText: '取消',
           type: 'warning'
         })
+        
+        completingOrderId.value = order.id
         
         await orderApi.complete(order.id)
         ElMessage.success('确认收货成功')
@@ -195,6 +225,8 @@ export default {
         if (error !== 'cancel') {
           ElMessage.error(error.message || '操作失败')
         }
+      } finally {
+        completingOrderId.value = null
       }
     }
     
@@ -206,6 +238,8 @@ export default {
       orders,
       activeTab,
       loading,
+      payingOrderId,
+      completingOrderId,
       getOrderStatusText,
       getOrderStatusType,
       formatDateTime,

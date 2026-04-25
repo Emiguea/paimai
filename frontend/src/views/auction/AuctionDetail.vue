@@ -102,7 +102,8 @@
                 type="primary" 
                 size="large" 
                 block 
-                :loading="bidding"
+                :loading="placeBidLoading"
+                :disabled="placeBidLoading || placeAutoBidLoading"
                 @click="placeBid"
               >
                 确认出价
@@ -111,7 +112,8 @@
                 type="success" 
                 size="large" 
                 block 
-                :loading="bidding"
+                :loading="placeAutoBidLoading"
+                :disabled="placeBidLoading || placeAutoBidLoading"
                 @click="placeAutoBid"
               >
                 自动加价 (¥{{ (item.currentPrice + (item.incrementPrice || 100)).toLocaleString() }})
@@ -193,6 +195,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { itemApi, bidApi, orderApi } from '../../api'
 import webSocketService from '../../utils/websocket'
+import userStore from '../../store/userStore'
 import { ElMessage } from 'element-plus'
 
 export default {
@@ -203,7 +206,8 @@ export default {
     
     const item = ref(null)
     const bids = ref([])
-    const bidding = ref(false)
+    const placeBidLoading = ref(false)
+    const placeAutoBidLoading = ref(false)
     const creatingOrder = ref(false)
     const hasOrder = ref(false)
     const subscriptions = []
@@ -307,9 +311,16 @@ export default {
         return
       }
       
-      bidding.value = true
+      let bidderId
       try {
-        const bidderId = 1
+        bidderId = userStore.requireUserId()
+      } catch (e) {
+        ElMessage.error(e.message || '请先登录')
+        return
+      }
+      
+      placeBidLoading.value = true
+      try {
         await bidApi.place(item.value.id, bidderId, bidForm.value.bidAmount)
         ElMessage.success('出价成功！')
         await loadItem()
@@ -317,14 +328,21 @@ export default {
       } catch (error) {
         ElMessage.error(error.response?.data || '出价失败')
       } finally {
-        bidding.value = false
+        placeBidLoading.value = false
       }
     }
     
     const placeAutoBid = async () => {
-      bidding.value = true
+      let bidderId
       try {
-        const bidderId = 1
+        bidderId = userStore.requireUserId()
+      } catch (e) {
+        ElMessage.error(e.message || '请先登录')
+        return
+      }
+      
+      placeAutoBidLoading.value = true
+      try {
         await bidApi.placeAuto(item.value.id, bidderId)
         ElMessage.success('自动加价成功！')
         await loadItem()
@@ -332,7 +350,7 @@ export default {
       } catch (error) {
         ElMessage.error(error.response?.data || '出价失败')
       } finally {
-        bidding.value = false
+        placeAutoBidLoading.value = false
       }
     }
     
@@ -408,7 +426,8 @@ export default {
     return {
       item,
       bids,
-      bidding,
+      placeBidLoading,
+      placeAutoBidLoading,
       creatingOrder,
       hasOrder,
       bidForm,

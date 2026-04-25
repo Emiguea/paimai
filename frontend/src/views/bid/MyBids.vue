@@ -70,6 +70,7 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { bidApi, itemApi } from '../../api'
+import userStore from '../../store/userStore'
 import { ElMessage } from 'element-plus'
 
 export default {
@@ -111,9 +112,16 @@ export default {
     }
     
     const loadBids = async () => {
+      let bidderId
+      try {
+        bidderId = userStore.requireUserId()
+      } catch (e) {
+        ElMessage.error(e.message || '请先登录')
+        return
+      }
+      
       loading.value = true
       try {
-        const bidderId = 1
         const response = await bidApi.getByBidder(bidderId)
         let data = response.data || []
         
